@@ -1,2 +1,6 @@
 **/bin/**
 !**/bin/.gitkeep
+**/build/
+
+# arquivos especificos
+docs/Trabalho_Final_Compiladores-1.pdf
