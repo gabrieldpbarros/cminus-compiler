@@ -2,7 +2,7 @@
 
 <p>
 <samp>
-Desenvolvido por <a href="https://github.com/davi-ssantos">Davi de Souza</a>, <a href="https://github.com/EnzoSalvini">Enzo Salvini</a> e <a href="https://github.com/gabrieldpbarros">Gabriel Delgado</a>
+Desenvolvido por <a href="https://github.com/davi-ssantos">Davi de Souza</a>, <a href="https://github.com/EnzoSalvini">Enzo Salvini</a> e <a href="https://github.com/gabrieldpbarros">Gabriel Delgado</a>.
 </samp>
 </p>
 
