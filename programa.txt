@@ -1,5 +1,3 @@
-#include <stdio.h>
-
 int TURN = 1;
 
 int main(void) {

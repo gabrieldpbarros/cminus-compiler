@@ -12,6 +12,11 @@ add_executable(compilador
   tabela_simbolos/tabela_simbolos.cpp
 )
 
+target_include_directories(compilador PRIVATE
+  analisadores
+  tabela_simbolos
+)
+
 add_executable(teste_analisador_lexico
   tests/teste_analisador_lexico.cpp
   analisadores/analisador_lexico.cpp
