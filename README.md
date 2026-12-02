@@ -1,6 +1,10 @@
 # Compilador C-
 
-> Desenvolvido por [Davi de Souza](https://github.com/davi-ssantos), [Enzo Salvini](https://github.com/EnzoSalvini) e [Gabriel Delgado](https://github.com/gabrieldpbarros)
+<p>
+<samp>
+Desenvolvido por <a href="https://github.com/davi-ssantos">Davi de Souza</a>, <a href="https://github.com/EnzoSalvini">Enzo Salvini</a> e <a href="https://github.com/gabrieldpbarros">Gabriel Delgado</a>
+</samp>
+</p>
 
 ## Instruções de execução
 
@@ -17,12 +21,12 @@ $ cd cminus-compiler
 Gere os arquivos da build e compile:
 
 ```bash
-cmake -S . -B build
-cmake --build build
+$ cmake -S . -B build
+$ cmake --build build
 ```
 
 Por fim, execute o compilador fornecendo um arquivo de texto como argumento:
 
 ```bash
-./build/compilador <ARQUIVO.TXT>
+$ ./build/compilador <ARQUIVO.TXT>
 ```
