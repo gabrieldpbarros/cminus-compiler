@@ -1,6 +1,7 @@
 #include <iostream>
 #include <string>
 #include <fstream>
+#include <iterator>
 #include "analisador_lexico.hpp"
 #include "analisador_sintatico.hpp"
 #include "analisador_semantico.hpp"
