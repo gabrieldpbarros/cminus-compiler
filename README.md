@@ -1,0 +1,28 @@
+# Compilador C-
+
+> Desenvolvido por [Davi de Souza](https://github.com/davi-ssantos), [Enzo Salvini](https://github.com/EnzoSalvini) e [Gabriel Delgado](https://github.com/gabrieldpbarros)
+
+## Instruções de execução
+
+> [!WARNING]
+> Certifique-se de ter o [CMake](https://cmake.org/download/) instalado para montar o compilador corretamente.
+
+Clone o repositório e selecione o diretório raiz:
+
+```bash
+$ git clone git@github.com:gabrieldpbarros/cminus-compiler.git
+$ cd cminus-compiler
+```
+
+Gere os arquivos da build e compile:
+
+```bash
+cmake -S . -B build
+cmake --build build
+```
+
+Por fim, execute o compilador fornecendo um arquivo de texto como argumento:
+
+```bash
+./build/compilador <ARQUIVO.TXT>
+```
