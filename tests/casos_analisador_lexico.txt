@@ -1,4 +1,7 @@
 x = 1 + 2;
+x=2;
+int z=123;
+if(x) return 1; else return 0;
 if (x) { return 0; }
 while (i == 10) { x / 2; }
 if
@@ -10,4 +13,6 @@ ifx
 printf("Hello, world!\n");
 printf("a\"b");
 printf('a\'b');
+a[0] = 3;
+a[i]=2;
 @
