@@ -1,3 +1,4 @@
+#include "analisador_semantico.hpp"
 #include "ast.hpp"
 #include <ostream>
 #include <string_view>

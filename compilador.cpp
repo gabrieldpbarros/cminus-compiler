@@ -3,15 +3,12 @@
 #include <fstream>
 #include <iterator>
 #include "analisador_lexico.hpp"
+#include "analisador_semantico.hpp"
 #include "analisador_sintatico.hpp"
 #include "tabela_simbolos.hpp"
 #include "tokens.hpp"
 #include <exception>
 #include "ast.hpp"
-
-namespace analisador_semantico {
-    int analisar(const No& programa, std::ostream& diagnosticos);
-}
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
