@@ -232,7 +232,7 @@ namespace analisador_lexico {
                 else if (lexema->token_content == ">=") token = NomeToken::MORE_EQ;
                 break;
             case '!':
-                token = NomeToken::DIFF;
+                if (lexema->token_content == "!=") token = NomeToken::DIFF;
                 break;
             case ',':
                 token = NomeToken::COMMA;
