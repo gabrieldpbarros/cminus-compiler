@@ -2,9 +2,23 @@
 #include "tokens.hpp"
 #include <iostream>
 #include <stack>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 
 namespace analisador_lexico {
+    [[noreturn]] void erro_lexico(std::string_view lexema, int linha) {
+        std::string exibicao;
+        for (char caractere : lexema) {
+            if (caractere == '"' || caractere == '\\') exibicao += '\\';
+            exibicao += caractere;
+        }
+        throw std::runtime_error(
+            "ERRO LEXICO: \"" + exibicao +
+            "\" - LINHA: " + std::to_string(linha)
+        );
+    }
+
     bool eh_sinalizador_string(char caractere) {
         if(caractere == '\'' || caractere == '\"')
             return true;
@@ -253,11 +267,26 @@ namespace analisador_lexico {
 
         int tamanho_cadeia = cadeia.size();
 
-        // consumo de caracteres inuteis
-        while (!eh_fim(tamanho_cadeia, indice_atual) &&
-                eh_inutil(cadeia.at(indice_atual))) {
-            if (cadeia.at(indice_atual) == '\n') lexema->linha++;
-            indice_atual++;
+        // consumo de espacos e comentarios
+        while (!eh_fim(tamanho_cadeia, indice_atual)) {
+            if (eh_inutil(cadeia.at(indice_atual))) {
+                if (cadeia.at(indice_atual) == '\n') lexema->linha++;
+                indice_atual++;
+            } else if (indice_atual + 1 < tamanho_cadeia &&
+                       cadeia.at(indice_atual) == '/' &&
+                       cadeia.at(indice_atual + 1) == '*') {
+                int linha_comentario = lexema->linha;
+                indice_atual += 2;
+                while (indice_atual + 1 < tamanho_cadeia &&
+                       !(cadeia.at(indice_atual) == '*' &&
+                         cadeia.at(indice_atual + 1) == '/')) {
+                    if (cadeia.at(indice_atual) == '\n') lexema->linha++;
+                    indice_atual++;
+                }
+                if (indice_atual + 1 >= tamanho_cadeia)
+                    erro_lexico("/*", linha_comentario);
+                indice_atual += 2;
+            } else break;
         }
     
         int indice_inicio_analise = indice_atual;
@@ -364,9 +393,9 @@ namespace analisador_lexico {
             }
 
             if (!pilha_aspas.empty()) {
-                throw std::runtime_error(
-                    std::string("STRING NAO FECHADA")
-                );
+                erro_lexico(cadeia.substr(lexema->string_index,
+                                          indice_atual - lexema->string_index),
+                            lexema->linha);
             }
         }
 
@@ -378,9 +407,7 @@ namespace analisador_lexico {
 
         if (!eh_fim(tamanho_cadeia, indice_atual) &&
             indice_inicio_analise == indice_atual) {
-            throw std::runtime_error(
-                std::string("CARACTER INVALIDO: ") + cadeia.at(indice_atual)
-            );
+            erro_lexico(cadeia.substr(indice_atual, 1), lexema->linha);
         }
 
         return Token{
