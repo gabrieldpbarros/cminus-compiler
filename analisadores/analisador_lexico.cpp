@@ -255,8 +255,10 @@ namespace analisador_lexico {
 
         // consumo de caracteres inuteis
         while (!eh_fim(tamanho_cadeia, indice_atual) &&
-                eh_inutil(cadeia.at(indice_atual)))
+                eh_inutil(cadeia.at(indice_atual))) {
+            if (cadeia.at(indice_atual) == '\n') lexema->linha++;
             indice_atual++;
+        }
     
         int indice_inicio_analise = indice_atual;
 
@@ -383,7 +385,8 @@ namespace analisador_lexico {
 
         return Token{
             lexema->temp_token_name,
-            lexema->token_content
+            lexema->token_content,
+            lexema->linha
         };
     }
 }

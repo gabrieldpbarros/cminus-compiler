@@ -46,11 +46,13 @@ struct Lexema {
     int string_index{};
     NomeToken temp_token_name{};
     std::string token_content{};
+    int linha{1};
 };
 
 struct Token {
     NomeToken name{};
     std::string content{};
+    int linha{};
 };
 
 #endif
