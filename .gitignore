@@ -1,6 +1,7 @@
 **/bin/**
 !**/bin/.gitkeep
 **/build/
+**/build-debug
 
 # arquivos especificos
 docs/Trabalho_Final_Compiladores-1.pdf
