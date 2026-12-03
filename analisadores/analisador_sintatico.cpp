@@ -23,7 +23,7 @@
  * args            -> [ expressao { "," expressao } ]
  */
 
-namespace {
+namespace analisador_sintatico{
 
 // Lançada quando um erro é encontrado; capturada nos pontos de sincronizacao.
 struct ErroSintatico {};
