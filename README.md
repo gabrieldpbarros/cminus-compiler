@@ -30,3 +30,14 @@ Por fim, execute o compilador fornecendo um arquivo de texto como argumento:
 ```bash
 $ ./build/compilador <ARQUIVO.TXT>
 ```
+
+## Debugging
+
+É possível montar uma build de debug com
+
+```bash
+$ cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug
+$ cmake --build build-debug
+```
+
+A partir disso, basta abrir o executável no depurador de preferência.
