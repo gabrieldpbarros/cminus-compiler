@@ -10,6 +10,8 @@ add_executable(compilador
   analisadores/analisador_sintatico.cpp
   analisadores/analisador_semantico.cpp
   tabela_simbolos/tabela_simbolos.cpp
+  analisadores/ast.cpp
+  analisadores/analisador_sintatico.cpp
 )
 
 target_include_directories(compilador PRIVATE
@@ -25,4 +27,16 @@ add_executable(teste_analisador_lexico
 add_executable(teste_simtable
   tests/teste_simtable.cpp
   tabela_simbolos/tabela_simbolos.cpp
+)
+
+add_executable(teste_ast
+  tests/teste_ast.cpp
+  analisadores/ast.cpp
+)
+
+add_executable(teste_analisador_sintatico
+  tests/teste_analisador_sintatico.cpp
+  analisadores/analisador_lexico.cpp
+  analisadores/analisador_sintatico.cpp
+  analisadores/ast.cpp
 )
