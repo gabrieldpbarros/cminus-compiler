@@ -6,6 +6,8 @@
 #include "analisador_semantico.hpp"
 #include "tabela_simbolos.hpp"
 #include "tokens.hpp"
+#include <exception>
+#include "ast.hpp"
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
@@ -30,23 +32,42 @@ int main(int argc, char* argv[]) {
       std::istreambuf_iterator<char>{inf},
       std::istreambuf_iterator<char>{}
     };
-    Token currToken{};
+
+    // 1. ANALISE LEXICA: transforma o codigo em um vetor de tokens, caso haja erro, para a execução
+    std::vector<Token> tokens;
     Lexema lexema{};
-
-    for (int i = 0; currToken.name != NomeToken::END;/*indice eh atualizado no scanner*/) {
-      // provavelmente vai ser necessario alterar esta parte para juntar com
-      // os outros analisadores
-      if (currToken.name != NomeToken::END) {
-        currToken = analisador_lexico::get_next_token(
-          code_string,
-          i,
-          &lexema
-        );
-      }
-
-      outf << '<' << analisador_lexico::token_to_string(currToken) << ", " << currToken.content << '>';
-      outf << ' ';
+    int i = 0;  // indice é atualizado no sintático
+    try {
+        Token token_atual{};
+        do {
+            token_atual = analisador_lexico::get_next_token(code_string, i, &lexema);
+            tokens.push_back(token_atual);
+        } while (token_atual.name != NomeToken::END);
+    } catch (const std::exception& e) {
+        std::cout << e.what() << '\n';
+        return 1;
     }
+
+    // 2. ANALISE SINTATICA: valida a gramatica e constroi a AST, se houver erro, nao há AST confiavel para as proximas etapas
+    int erros_sintaticos = 0;
+    NoPtr ast = analisador_sintatico::analisar(tokens, erros_sintaticos);
+    if (erros_sintaticos > 0) {
+        std::cout << erros_sintaticos
+                  << " erro(s) sintatico(s). Compilacao interrompida.\n";
+        return 1;
+    }
+
+    std::cout << "=== AST ===\n";
+    imprimir_ast(*ast, std::cout);
+
+    std::ofstream dotf{ "ast.dot" };
+    if (dotf) gerar_dot(*ast, dotf);
+
+    // 3. ANALISE SEMANTICA: percorre *ast, preenche a tabela e reporta erros semanticos.
+    //  A ser feito
+
+    // 4. CODIGO INTERMEDIARIO de 3 enderecos: percorre *ast e escreve em outf (codigo_intermediario.txt)
+    //  A ser feito 
 
     return 0;
 }
