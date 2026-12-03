@@ -42,7 +42,20 @@ namespace analisador_lexico {
             caractere == '[' ||
             caractere == ']' ||
             caractere == '{' ||
-            caractere == '}') 
+            caractere == '}' ||
+            caractere == '>' ||
+            caractere == '<' ||
+            caractere == ',' ||
+            caractere == '!') 
+            return true;
+        return false;
+    }
+
+    bool eh_simbolo_composto(char caractere) {
+        if (caractere == '=' ||
+            caractere == '>' ||
+            caractere == '<' ||
+            caractere == '!') 
             return true;
         return false;
     }
@@ -90,6 +103,12 @@ namespace analisador_lexico {
             case NomeToken::C_CHV: return "C_CHV";
             case NomeToken::ATT: return "ATT";
             case NomeToken::COMP: return "COMP";
+            case NomeToken::DIFF: return "DIFF";
+            case NomeToken::LESS_THAN: return "LESS_THAN";
+            case NomeToken::LESS_EQ: return "LESS_EQ";
+            case NomeToken::MORE_THAN: return "MORE_THAN";    
+            case NomeToken::MORE_EQ: return "MORE_EQ";
+            case NomeToken::COMMA: return "COMMA";
             case NomeToken::STR: return "STR";
             case NomeToken::END: return "END";
             case NomeToken::IF: return "IF";
@@ -204,6 +223,20 @@ namespace analisador_lexico {
                 if (lexema->token_content == "=") token = NomeToken::ATT;
                 else if (lexema->token_content == "==") token = NomeToken::COMP;
                 break;
+            case '<':
+                if (lexema->token_content == "<") token = NomeToken::LESS_THAN;
+                else if (lexema->token_content == "<=") token = NomeToken::LESS_EQ;
+                break;
+            case '>':
+                if (lexema->token_content == ">") token = NomeToken::MORE_THAN;
+                else if (lexema->token_content == ">=") token = NomeToken::MORE_EQ;
+                break;
+            case '!':
+                token = NomeToken::DIFF;
+                break;
+            case ',':
+                token = NomeToken::COMMA;
+                break;
         }
 
         if (token != NomeToken::ID) {
@@ -278,16 +311,17 @@ namespace analisador_lexico {
             }
         }
 
-        // possivel simbolo: (\+|\-|\*|\/|;|\(|\)|\[\|\]|\{|\}|\=|\=\=)
+        // possivel simbolo: (\+|\-|\*|\/|;|\(|\)|\[\|\]|\{|\}|\=|\=\=|\!\=|\<|\<\=|\>|\>\=|\,)
         else if (eh_simbolo(cadeia.at(indice_atual))) {
             lexema->string_index    = {indice_atual};
             lexema->temp_token_name = {NomeToken::SIM};
             lexema->token_content.push_back(cadeia.at(indice_atual++));
 
-            // caso de atribuicao (==)
+            // simbolos compostos
             if (!eh_fim(tamanho_cadeia, indice_atual) && 
-                cadeia.at(indice_atual) == '=')
-                lexema->token_content.push_back(cadeia.at(indice_atual++));
+                eh_simbolo_composto(cadeia.at(indice_atual - 1)))
+                if (cadeia.at(indice_atual) == '=')
+                    lexema->token_content.push_back(cadeia.at(indice_atual++));
         }
 
         // possivel string: "([caracter^("\)]|\[caracter])*" | '([caracter^('\)]|\[caracter])*'
