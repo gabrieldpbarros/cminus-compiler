@@ -31,7 +31,7 @@ void main(void) {
             if (t.name == NomeToken::END) break;
         }
     } catch (const std::exception& e) {
-        std::cerr << "ERRO LEXICO: " << e.what() << "\n";
+        std::cerr << e.what() << "\n";
         return 1;
     }
 
