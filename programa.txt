@@ -1,12 +1,14 @@
-int TURN = 1;
+/*comentario de teste*/
 
-int main(void) {
-    if (TURN == 1) {
-        printf("Hello, world!\n");
-    }
-    else {
-        printf("Bye, world!\n");
-    }
+int gcd (int u, int v) {
+    if(v == 0) return u;
+    else return gcd (v, u - u/v * v);
+}
 
-    return 0;
+void main(void) {
+    int x;
+    int y;
+    x = input();
+    y = input();
+    output(gcd(x,y));
 }
