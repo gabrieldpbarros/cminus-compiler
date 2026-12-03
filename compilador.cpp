@@ -45,7 +45,7 @@ int main(int argc, char* argv[]) {
             tokens.push_back(token_atual);
         } while (token_atual.name != NomeToken::END);
     } catch (const std::exception& e) {
-        std::cout << e.what() << '\n';
+        std::cerr << e.what() << '\n';
         return 1;
     }
 
