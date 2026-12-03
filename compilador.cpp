@@ -4,11 +4,14 @@
 #include <iterator>
 #include "analisador_lexico.hpp"
 #include "analisador_sintatico.hpp"
-#include "analisador_semantico.hpp"
 #include "tabela_simbolos.hpp"
 #include "tokens.hpp"
 #include <exception>
 #include "ast.hpp"
+
+namespace analisador_semantico {
+    int analisar(const No& programa, std::ostream& diagnosticos);
+}
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
@@ -65,7 +68,12 @@ int main(int argc, char* argv[]) {
     if (dotf) gerar_dot(*ast, dotf);
 
     // 3. ANALISE SEMANTICA: percorre *ast, preenche a tabela e reporta erros semanticos.
-    //  A ser feito
+    const int erros_semanticos = analisador_semantico::analisar(*ast, std::cerr);
+    if (erros_semanticos > 0) {
+        std::cerr << erros_semanticos
+                  << " erro(s) semantico(s). Compilacao interrompida.\n";
+        return 1;
+    }
 
     // 4. CODIGO INTERMEDIARIO de 3 enderecos: percorre *ast e escreve em outf (codigo_intermediario.txt)
     //  A ser feito 
