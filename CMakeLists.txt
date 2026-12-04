@@ -53,3 +53,15 @@ add_executable(teste_analisador_semantico
 )
 
 target_include_directories(teste_analisador_semantico PRIVATE tabela_simbolos)
+
+add_executable(teste_gerador_codigo_intermediario
+  tests/teste_gerador_codigo_intermediario.cpp
+  analisadores/analisador_lexico.cpp
+  analisadores/analisador_sintatico.cpp
+  analisadores/analisador_semantico.cpp
+  analisadores/ast.cpp
+  geracao_codigo/gerador_codigo_intermediario.cpp
+  tabela_simbolos/tabela_simbolos.cpp
+)
+
+target_include_directories(teste_gerador_codigo_intermediario PRIVATE analisadores tabela_simbolos)
