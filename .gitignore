@@ -8,3 +8,6 @@ docs/Trabalho_Final_Compiladores-1.pdf
 programa.txt
 codigo_intermediario.txt
 ast.dot
+
+# casos de teste
+tests/cases/*
