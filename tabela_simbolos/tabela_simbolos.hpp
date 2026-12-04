@@ -18,11 +18,14 @@ namespace tabela_simbolos {
         ERRO,
     } Tipos;
 
+    enum class CategoriaSimbolo { ESCALAR, VETOR, FUNCAO };
+
     struct SimboloEscopo {
         std::string nome{};
         Tipos tipo{};
         std::string conteudo{};
         const No* declaracao{}; // No da AST, quando o simbolo vem do codigo-fonte.
+        CategoriaSimbolo categoria = CategoriaSimbolo::ESCALAR;
     };
 
     std::vector<std::vector<SimboloEscopo>> inicializa_pilha_simbolos();
@@ -46,7 +49,8 @@ namespace tabela_simbolos {
         std::string nome,
         NomeToken tipo_token,
         std::string conteudo,
-        const No* declaracao = nullptr
+        const No* declaracao = nullptr,
+        CategoriaSimbolo categoria = CategoriaSimbolo::ESCALAR
     );
     void atualiza_simbolo(
         std::vector<std::vector<SimboloEscopo>> &pilha_simbolos,
