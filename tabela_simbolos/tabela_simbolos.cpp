@@ -1,6 +1,7 @@
 #include "tabela_simbolos.hpp"
 #include "../analisadores/tokens.hpp"
 #include <iostream>
+#include <utility>
 
 namespace tabela_simbolos {
     std::vector<std::vector<SimboloEscopo>> inicializa_pilha_simbolos() {
@@ -68,27 +69,22 @@ namespace tabela_simbolos {
         std::vector<std::vector<SimboloEscopo>> &pilha_simbolos,
         std::string nome,
         NomeToken tipo_token,
-        std::string conteudo
+        std::string conteudo,
+        const No* declaracao
     ) {
-        if (busca_simbolo(pilha_simbolos, nome) != nullptr) {
+        auto& escopo_atual = pilha_simbolos.back();
+        if (retorna_indice_simbolo(escopo_atual, nome) >= 0) {
             std::cout << "Símbolo já existe na tabela.\n";
             throw -1;
-        } else {
-            Tipos tipo = token_para_tipo(tipo_token);
-            if (tipo == Tipos::ERRO) {
-                std::cout << "Tipo de " << nome << " não foi encontrado.\n";
-                throw -1;
-            } else {
-                SimboloEscopo simbolo{
-                    nome,
-                    tipo,
-                    conteudo
-                };
-    
-                std::vector<SimboloEscopo> &tabela{pilha_simbolos.back()};
-                tabela.push_back(simbolo);
-            }
         }
+
+        Tipos tipo = token_para_tipo(tipo_token);
+        if (tipo == Tipos::ERRO) {
+            std::cout << "Tipo de " << nome << " não foi encontrado.\n";
+            throw -1;
+        }
+
+        escopo_atual.push_back({std::move(nome), tipo, std::move(conteudo), declaracao});
     }
 
     void atualiza_simbolo(
