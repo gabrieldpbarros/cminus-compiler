@@ -206,6 +206,11 @@ private:
             decl->valor = para_inteiro(num.content);
         } else {
             decl = criar_no(TipoNo::DECL_VAR, id.content, id.linha);
+            // inicializacao opcional: int x = <expressao>;
+            if (atual().name == NomeToken::ATT) {
+                avanca();
+                decl->filhos.push_back(expressao());
+            }
         }
         decl->tipo_dado = tipo;
         expect(NomeToken::END_LINE);
