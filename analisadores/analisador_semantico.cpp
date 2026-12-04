@@ -165,6 +165,11 @@ namespace {
                 erro_na_linha(declaracao.linha)
                     << "O vetor '" << declaracao.lexema << "' deve ter tamanho positivo.\n";
             }
+            if (declaracao.tipo == TipoNo::DECL_VAR && !declaracao.filhos.empty()) {
+                const No& inicializador = *declaracao.filhos.front();
+                exigir_inteiro(inicializador, tipo_da_expressao(inicializador),
+                    "O inicializador de '" + declaracao.lexema + "'");
+            }
         }
 
         void visitar_funcao(const No& funcao) {

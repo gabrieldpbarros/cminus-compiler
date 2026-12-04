@@ -13,7 +13,7 @@
  * de codigo consomem)
  *
  * PROGRAMA      filhos = declaracoes globais (DECL_VAR, DECL_VETOR, DECL_FUNC)
- * DECL_VAR      lexema = nome, tipo_dado = int/void
+ * DECL_VAR      lexema = nome, tipo_dado = int/void,  filhos = [] ou [expressao de inicializacao] (int x = 2;)
  * DECL_VETOR    lexema = nome, tipo_dado, valor = tamanho do vetor
  * DECL_FUNC     lexema = nome, tipo_dado = tipo de retorno,
  *               filhos = PARAM/PARAM_VETOR..., e por ultimo o BLOCO do corpo

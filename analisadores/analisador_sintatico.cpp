@@ -8,7 +8,9 @@
  * Gramatica de C- (EBNF) implementada aqui. { } = repeticao (while), [ ] = opcional (if).
  *
  * programa        -> declaracao { declaracao }
- * declaracao      -> tipo ID ( "(" params ")" composto | [ "[" NUM "]" ] ";" )
+ * declaracao      -> tipo ID ( "(" params ")" composto | resto-var )
+ * var-declaracao  -> tipo ID resto-var
+ * resto-var       -> ( "[" NUM "]" | [ "=" expressao ] ) ";"
  * params          -> void | param { "," param }
  * param           -> tipo ID [ "[" "]" ]
  * composto        -> "{" { var-declaracao } { comando } "}"
@@ -201,7 +203,7 @@ private:
         return resto_declaracao_variavel(tipo, id);
     }
 
-    // Depois de "tipo ID": [ "[" NUM "]" ] ";"
+    // Depois de "tipo ID": dimensao de vetor ou inicializador escalar opcional.
     NoPtr resto_declaracao_variavel(TipoDado tipo, const Token& id) {
         NoPtr decl;
         if (atual().name == NomeToken::O_COL) {
@@ -212,6 +214,11 @@ private:
             decl->valor = para_inteiro(num);
         } else {
             decl = criar_no(TipoNo::DECL_VAR, id.content, id.linha);
+            // inicializacao opcional: int x = <expressao>;
+            if (atual().name == NomeToken::ATT) {
+                avanca();
+                decl->filhos.push_back(expressao());
+            }
         }
         decl->tipo_dado = tipo;
         expect(NomeToken::END_LINE);

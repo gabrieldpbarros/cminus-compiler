@@ -274,6 +274,14 @@ namespace analisador_lexico {
                 indice_atual++;
             } else if (indice_atual + 1 < tamanho_cadeia &&
                        cadeia.at(indice_atual) == '/' &&
+                       cadeia.at(indice_atual + 1) == '/') {
+                indice_atual += 2;
+                while (indice_atual + 1 < tamanho_cadeia &&
+                       cadeia.at(indice_atual) != '\n')
+                    indice_atual++;
+                lexema->linha++;
+            } else if (indice_atual + 1 < tamanho_cadeia &&
+                       cadeia.at(indice_atual) == '/' &&
                        cadeia.at(indice_atual + 1) == '*') {
                 int linha_comentario = lexema->linha;
                 indice_atual += 2;

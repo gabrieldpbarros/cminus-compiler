@@ -57,6 +57,17 @@ int main() {
                 output(soma(dados, 0));
             }
         )", 0, 0},
+        {"inicializadores globais e locais", R"(
+            int base = 2;
+            void main(void) {
+                int x = input() + base; // Usa uma global e uma funcao predefinida.
+                output(x);
+            }
+        )", 0, 0},
+        {"inicializador antes da declaracao",
+         "int x = y; int y = 1; void main(void) {}", 0, 1, "'y' usado sem declaracao visivel"},
+        {"inicializador com retorno void",
+         "void main(void) { int x = output(1); }", 0, 1, "O inicializador de 'x' exige int"},
         {"parametro e variavel no mesmo escopo",
          "void f(int x) { int x; } void main(void) {}", 0, 1, "declaracao duplicada"},
         {"chamada antes da declaracao",
