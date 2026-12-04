@@ -10,4 +10,5 @@ codigo_intermediario.txt
 ast.dot
 
 # casos de teste
-tests/cases/*
+tests/cases/**
+!tests/cases/.gitkeep
