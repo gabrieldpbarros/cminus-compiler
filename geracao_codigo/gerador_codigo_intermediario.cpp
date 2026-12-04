@@ -45,6 +45,7 @@ namespace {
         std::string funcao_ = "-";
         std::size_t proximo_temporario_ = 0;
         std::size_t proximo_nome_ = 0;
+        std::size_t proximo_rotulo_ = 0;
 
         void emitir(std::string_view op, std::string_view arg1 = "-",
                     std::string_view arg2 = "-", std::string_view resultado = "-") {
@@ -53,6 +54,10 @@ namespace {
 
         std::string temporario() {
             return "$t" + std::to_string(proximo_temporario_++);
+        }
+
+        std::string rotulo() {
+            return "L" + std::to_string(proximo_rotulo_++);
         }
 
         const Variavel& registrar(const No& no) {
@@ -108,6 +113,35 @@ namespace {
             }
         }
 
+        void gerar_if(const No& no) {
+            const auto condicao = gerar_expressao(*no.filhos[0]);
+            const auto ramo_falso = rotulo();
+            emitir("IFF", condicao, ramo_falso);
+            gerar_comando(*no.filhos[1]);
+
+            if (no.filhos.size() == 2) {
+                emitir("LAB", ramo_falso);
+                return;
+            }
+
+            const auto fim = rotulo();
+            emitir("GOTO", fim);
+            emitir("LAB", ramo_falso);
+            gerar_comando(*no.filhos[2]);
+            emitir("LAB", fim);
+        }
+
+        void gerar_while(const No& no) {
+            const auto inicio = rotulo();
+            const auto fim = rotulo();
+            emitir("LAB", inicio);
+            const auto condicao = gerar_expressao(*no.filhos[0]);
+            emitir("IFF", condicao, fim);
+            gerar_comando(*no.filhos[1]);
+            emitir("GOTO", inicio);
+            emitir("LAB", fim);
+        }
+
         void gerar_comando(const No& no) {
             switch (no.tipo) {
                 case TipoNo::DECL_VAR:
@@ -125,10 +159,38 @@ namespace {
                 case TipoNo::RETURN:
                     emitir("RET", no.filhos.empty() ? "-" : gerar_expressao(*no.filhos.front()));
                     break;
+                case TipoNo::IF:
+                    gerar_if(no);
+                    break;
+                case TipoNo::WHILE:
+                    gerar_while(no);
+                    break;
                 default:
                     gerar_expressao(no);
                     break;
             }
+        }
+
+        std::string deslocamento_vetor(const No& acesso) {
+            const auto indice = gerar_expressao(*acesso.filhos.front());
+            const auto deslocamento = temporario();
+            // O inteiro da representacao intermediaria ocupa 4 bytes.
+            emitir("MUL", deslocamento, indice, "4");
+            return deslocamento;
+        }
+
+        std::string gerar_atribuicao(const No& no) {
+            const No& alvo = *no.filhos[0];
+            const bool indexado = alvo.tipo == TipoNo::ACESSO_VETOR;
+            const auto& variavel = resolver(alvo);
+            const auto deslocamento = indexado ? deslocamento_vetor(alvo) : std::string{};
+            const auto valor = gerar_expressao(*no.filhos[1]);
+            if (indexado) {
+                emitir("=[]", valor, deslocamento, variavel.nome);
+            } else {
+                emitir("STORE", variavel.nome, valor);
+            }
+            return valor;
         }
 
         std::string gerar_expressao(const No& no) {
@@ -151,12 +213,14 @@ namespace {
                     emitir(operacao_binaria(no.lexema), valor, esquerda, direita);
                     return valor;
                 }
-                case TipoNo::ATRIBUICAO: {
-                    const No& alvo = *no.filhos[0];
-                    const auto valor = gerar_expressao(*no.filhos[1]);
-                    emitir("STORE", resolver(alvo).nome, valor);
+                case TipoNo::ACESSO_VETOR: {
+                    const auto deslocamento = deslocamento_vetor(no);
+                    const auto valor = temporario();
+                    emitir("[]=", resolver(no).nome, deslocamento, valor);
                     return valor;
                 }
+                case TipoNo::ATRIBUICAO:
+                    return gerar_atribuicao(no);
                 default:
                     throw std::logic_error("No nao suportado na GCI.");
             }
