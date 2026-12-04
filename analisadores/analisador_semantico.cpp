@@ -7,6 +7,7 @@
 #include <optional>
 #include <ostream>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -82,9 +83,50 @@ namespace {
         return static_cast<int>(valor);
     }
 
+    struct EscopoRegistrado {
+        const No* origem = nullptr;
+        std::size_t pai = 0;
+        std::vector<SimboloEscopo> simbolos;
+    };
+
+    void escrever_simbolo(std::ostream& saida, const SimboloEscopo& simbolo) {
+        const auto tipo = simbolo.tipo == tabela_simbolos::VOID ? "void" : "int";
+        saida << "  " << simbolo.nome;
+        switch (simbolo.categoria) {
+            case CategoriaSimbolo::ESCALAR:
+                saida << " | escalar | " << tipo;
+                break;
+            case CategoriaSimbolo::VETOR:
+                saida << " | vetor | " << tipo << '[';
+                if (simbolo.declaracao->tipo == TipoNo::DECL_VETOR) {
+                    saida << simbolo.declaracao->valor;
+                }
+                saida << ']';
+                break;
+            case CategoriaSimbolo::FUNCAO:
+                saida << " | funcao | " << tipo << '(';
+                for (std::size_t i = 0; i < simbolo.parametros.size(); ++i) {
+                    if (i > 0) saida << ", ";
+                    saida << (simbolo.parametros[i] == CategoriaSimbolo::VETOR ? "int[]" : "int");
+                }
+                saida << ')';
+                break;
+        }
+        if (const auto* declaracao = simbolo.declaracao) {
+            saida << " | linha " << declaracao->linha;
+            if (declaracao->tipo == TipoNo::PARAM || declaracao->tipo == TipoNo::PARAM_VETOR) {
+                saida << " (parametro)";
+            }
+        } else {
+            saida << " | predefinida";
+        }
+        saida << '\n';
+    }
+
     class Analisador {
     public:
-        explicit Analisador(std::ostream& diagnosticos) : diagnosticos_(diagnosticos) {}
+        Analisador(std::ostream& diagnosticos, std::ostream* tabela)
+            : diagnosticos_(diagnosticos), tabela_(tabela) {}
 
         int analisar(const No& programa) {
             tabela_simbolos::adiciona_simbolo(
@@ -102,14 +144,57 @@ namespace {
                 }
             }
             validar_main(programa);
+            if (erros_ == 0 && tabela_) {
+                escrever_tabela(*tabela_);
+            }
             return erros_;
         }
 
     private:
         std::ostream& diagnosticos_;
+        std::ostream* tabela_;
         std::vector<std::vector<SimboloEscopo>> pilha_ =
             tabela_simbolos::inicializa_pilha_simbolos();
+        std::vector<EscopoRegistrado> escopos_{1};
+        std::size_t indice_escopo_ = 0;
         int erros_ = 0;
+
+        void abrir_escopo(const No& origem) {
+            tabela_simbolos::adiciona_escopo(pilha_);
+            if (tabela_) {
+                escopos_.push_back({&origem, indice_escopo_, {}});
+                indice_escopo_ = escopos_.size() - 1;
+            }
+        }
+
+        void fechar_escopo() {
+            if (tabela_) {
+                auto& escopo = escopos_[indice_escopo_];
+                escopo.simbolos = std::move(pilha_.back());
+                indice_escopo_ = escopo.pai;
+            }
+            tabela_simbolos::remove_escopo(pilha_);
+        }
+
+        void escrever_tabela(std::ostream& saida) const {
+            for (std::size_t i = 0; i < escopos_.size(); ++i) {
+                const auto& escopo = escopos_[i];
+                saida << "Escopo " << i;
+                if (const auto* origem = escopo.origem) {
+                    if (origem->tipo == TipoNo::DECL_FUNC) {
+                        saida << " (funcao " << origem->lexema;
+                    } else {
+                        saida << " (bloco";
+                    }
+                    saida << ", linha " << origem->linha << ", pai " << escopo.pai << "):\n";
+                } else {
+                    saida << " (global):\n";
+                }
+                for (const auto& simbolo : i == 0 ? pilha_.front() : escopo.simbolos) {
+                    escrever_simbolo(saida, simbolo);
+                }
+            }
+        }
 
         std::ostream& erro_na_linha(int linha) {
             ++erros_;
@@ -173,13 +258,13 @@ namespace {
         }
 
         void visitar_funcao(const No& funcao) {
-            tabela_simbolos::adiciona_escopo(pilha_);
+            abrir_escopo(funcao);
             for (std::size_t i = 0; i + 1 < funcao.filhos.size(); ++i) {
                 declarar(*funcao.filhos[i]);
             }
             // O bloco externo compartilha o escopo dos parametros.
             const bool pode_chegar_ao_fim = visitar_bloco(*funcao.filhos.back(), funcao);
-            tabela_simbolos::remove_escopo(pilha_);
+            fechar_escopo();
             if (funcao.tipo_dado == TipoDado::INT && pode_chegar_ao_fim) {
                 erro_na_linha(funcao.linha)
                     << "A funcao '" << funcao.lexema << "' pode terminar sem retornar um valor int.\n";
@@ -217,9 +302,9 @@ namespace {
         bool visitar_comando(const No& no, const No& funcao) {
             switch (no.tipo) {
                 case TipoNo::BLOCO: {
-                    tabela_simbolos::adiciona_escopo(pilha_);
+                    abrir_escopo(no);
                     const bool pode_continuar = visitar_bloco(no, funcao);
-                    tabela_simbolos::remove_escopo(pilha_);
+                    fechar_escopo();
                     return pode_continuar;
                 }
 
@@ -399,7 +484,7 @@ namespace {
 }
 
 namespace analisador_semantico {
-    int analisar(const No& programa, std::ostream& diagnosticos) {
-        return Analisador(diagnosticos).analisar(programa);
+    int analisar(const No& programa, std::ostream& diagnosticos, std::ostream* tabela) {
+        return Analisador(diagnosticos, tabela).analisar(programa);
     }
 }

@@ -2,6 +2,7 @@
 #include "../analisadores/analisador_semantico.hpp"
 #include "../analisadores/analisador_sintatico.hpp"
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string_view>
 #include <vector>
@@ -13,6 +14,7 @@ namespace {
         int erros_sintaticos;
         int erros_semanticos;
         std::string_view mensagem{};
+        std::optional<std::string_view> tabela{};
     };
 
     bool verificar(const Caso& caso) {
@@ -29,16 +31,22 @@ namespace {
         const auto ast = analisador_sintatico::analisar(tokens, erros_sintaticos);
         std::cerr.rdbuf(stderr_anterior);
 
+        std::ostringstream tabela;
         const int erros_semanticos = erros_sintaticos == 0
-            ? analisador_semantico::analisar(*ast, diagnosticos) : 0;
+            ? analisador_semantico::analisar(*ast, diagnosticos, caso.tabela ? &tabela : nullptr) : 0;
         const auto saida = diagnosticos.str();
+        const auto tabela_gerada = tabela.str();
         if (erros_sintaticos == caso.erros_sintaticos &&
             erros_semanticos == caso.erros_semanticos &&
-            saida.find(caso.mensagem) != std::string::npos) {
+            saida.find(caso.mensagem) != std::string::npos &&
+            (!caso.tabela || tabela_gerada == *caso.tabela)) {
             return true;
         }
         std::cerr << caso.nome << ": " << erros_sintaticos << " erro(s) sintatico(s), "
                   << erros_semanticos << " semantico(s).\n" << saida;
+        if (caso.tabela) {
+            std::cerr << "Tabela esperada:\n" << *caso.tabela << "Tabela gerada:\n" << tabela_gerada;
+        }
         return false;
     }
 }
@@ -67,7 +75,30 @@ int main() {
         {"inicializador antes da declaracao",
          "int x = y; int y = 1; void main(void) {}", 0, 1, "'y' usado sem declaracao visivel"},
         {"inicializador com retorno void",
-         "void main(void) { int x = output(1); }", 0, 1, "O inicializador de 'x' exige int"},
+         "void main(void) { int x = output(1); }", 0, 1, "O inicializador de 'x' exige int", ""},
+        {"exportacao de escopos",
+         R"(int x;
+int ler(int dados[], int i) {
+    int x;
+    { int x; }
+    return dados[i];
+}
+void main(void) { int a[2]; output(ler(a, 0)); }
+)", 0, 0, {}, R"(Escopo 0 (global):
+  input | funcao | int() | predefinida
+  output | funcao | void(int) | predefinida
+  x | escalar | int | linha 1
+  ler | funcao | int(int[], int) | linha 2
+  main | funcao | void() | linha 7
+Escopo 1 (funcao ler, linha 2, pai 0):
+  dados | vetor | int[] | linha 2 (parametro)
+  i | escalar | int | linha 2 (parametro)
+  x | escalar | int | linha 3
+Escopo 2 (bloco, linha 4, pai 1):
+  x | escalar | int | linha 4
+Escopo 3 (funcao main, linha 7, pai 0):
+  a | vetor | int[2] | linha 7
+)"},
         {"parametro e variavel no mesmo escopo",
          "void f(int x) { int x; } void main(void) {}", 0, 1, "declaracao duplicada"},
         {"chamada antes da declaracao",

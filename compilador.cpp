@@ -1,8 +1,10 @@
 #include <iostream>
+#include <array>
 #include <string>
 #include <fstream>
 #include <filesystem>
 #include <iterator>
+#include <sstream>
 #include <system_error>
 #include "analisador_lexico.hpp"
 #include "analisador_semantico.hpp"
@@ -22,6 +24,7 @@ int main(int argc, char* argv[]) {
     const std::filesystem::path entrada{argv[1]};
     const std::filesystem::path saida_ast{"ast.dot"};
     const std::filesystem::path saida_gci{"codigo_intermediario.txt"};
+    const std::filesystem::path saida_tabela{"tabela_simbolos.txt"};
     std::ifstream inf{entrada};
     if (!inf) {
       std::cout << "ERRO. Nao foi possivel encontrar/abrir o arquivo " << argv[1] << '\n';
@@ -29,14 +32,19 @@ int main(int argc, char* argv[]) {
     }
 
     std::error_code erro_caminho;
-    if (std::filesystem::equivalent(entrada, saida_ast, erro_caminho) ||
-        std::filesystem::equivalent(entrada, saida_gci, erro_caminho)) {
-        std::cerr << "ERRO. O arquivo de entrada coincide com um arquivo de saida.\n";
-        return 1;
-    }
-    if (std::filesystem::equivalent(saida_ast, saida_gci, erro_caminho)) {
-        std::cerr << "ERRO. ast.dot e codigo_intermediario.txt apontam para o mesmo arquivo.\n";
-        return 1;
+    const std::array saidas{saida_ast, saida_gci, saida_tabela};
+    for (std::size_t i = 0; i < saidas.size(); ++i) {
+        if (std::filesystem::equivalent(entrada, saidas[i], erro_caminho)) {
+            std::cerr << "ERRO. O arquivo de entrada coincide com um arquivo de saida.\n";
+            return 1;
+        }
+        for (std::size_t j = 0; j < i; ++j) {
+            if (std::filesystem::equivalent(saidas[j], saidas[i], erro_caminho)) {
+                std::cerr << "ERRO. " << saidas[j].string() << " e " << saidas[i].string()
+                          << " apontam para o mesmo arquivo.\n";
+                return 1;
+            }
+        }
     }
 
     std::string code_string{
@@ -75,10 +83,23 @@ int main(int argc, char* argv[]) {
     if (dotf) gerar_dot(*ast, dotf);
 
     // 3. ANALISE SEMANTICA: percorre *ast, preenche a tabela e reporta erros semanticos.
-    const int erros_semanticos = analisador_semantico::analisar(*ast, std::cerr);
+    std::ostringstream tabela;
+    const int erros_semanticos = analisador_semantico::analisar(*ast, std::cerr, &tabela);
     if (erros_semanticos > 0) {
         std::cerr << erros_semanticos
                   << " erro(s) semantico(s). Compilacao interrompida.\n";
+        return 1;
+    }
+
+    std::ofstream arquivo_tabela{saida_tabela};
+    if (!arquivo_tabela) {
+        std::cerr << "ERRO. Nao foi possivel abrir tabela_simbolos.txt para escrita.\n";
+        return 1;
+    }
+    arquivo_tabela << tabela.str();
+    arquivo_tabela.close();
+    if (!arquivo_tabela) {
+        std::cerr << "ERRO. Nao foi possivel escrever a tabela de simbolos.\n";
         return 1;
     }
 
