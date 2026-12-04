@@ -71,7 +71,8 @@ namespace tabela_simbolos {
         NomeToken tipo_token,
         std::string conteudo,
         const No* declaracao,
-        CategoriaSimbolo categoria
+        CategoriaSimbolo categoria,
+        std::vector<CategoriaSimbolo> parametros
     ) {
         auto& escopo_atual = pilha_simbolos.back();
         if (retorna_indice_simbolo(escopo_atual, nome) >= 0) {
@@ -85,7 +86,9 @@ namespace tabela_simbolos {
             throw -1;
         }
 
-        escopo_atual.push_back({std::move(nome), tipo, std::move(conteudo), declaracao, categoria});
+        escopo_atual.push_back({
+            std::move(nome), tipo, std::move(conteudo), declaracao, categoria, std::move(parametros)
+        });
     }
 
     void atualiza_simbolo(

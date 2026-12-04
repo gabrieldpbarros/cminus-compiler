@@ -26,6 +26,7 @@ namespace tabela_simbolos {
         std::string conteudo{};
         const No* declaracao{}; // No da AST, quando o simbolo vem do codigo-fonte.
         CategoriaSimbolo categoria = CategoriaSimbolo::ESCALAR;
+        std::vector<CategoriaSimbolo> parametros{}; // Categorias na ordem da assinatura.
     };
 
     std::vector<std::vector<SimboloEscopo>> inicializa_pilha_simbolos();
@@ -50,7 +51,8 @@ namespace tabela_simbolos {
         NomeToken tipo_token,
         std::string conteudo,
         const No* declaracao = nullptr,
-        CategoriaSimbolo categoria = CategoriaSimbolo::ESCALAR
+        CategoriaSimbolo categoria = CategoriaSimbolo::ESCALAR,
+        std::vector<CategoriaSimbolo> parametros = {}
     );
     void atualiza_simbolo(
         std::vector<std::vector<SimboloEscopo>> &pilha_simbolos,

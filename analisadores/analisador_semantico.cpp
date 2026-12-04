@@ -21,6 +21,26 @@ namespace {
         }
     }
 
+    std::vector<CategoriaSimbolo> categorias_dos_parametros(const No& declaracao) {
+        std::vector<CategoriaSimbolo> parametros;
+        if (declaracao.tipo == TipoNo::DECL_FUNC) {
+            // O ultimo filho e o bloco do corpo.
+            for (std::size_t i = 0; i + 1 < declaracao.filhos.size(); ++i) {
+                parametros.push_back(categoria_da_declaracao(declaracao.filhos[i]->tipo));
+            }
+        }
+        return parametros;
+    }
+
+    std::string_view nome_do_tipo(TipoExpressao tipo) {
+        switch (tipo) {
+            case TipoExpressao::INT: return "int";
+            case TipoExpressao::VOID: return "void";
+            case TipoExpressao::VETOR: return "vetor de int";
+            default: return "tipo invalido";
+        }
+    }
+
     class Analisador {
     public:
         explicit Analisador(std::ostream& diagnosticos) : diagnosticos_(diagnosticos) {}
@@ -30,11 +50,11 @@ namespace {
                 pilha_, "input", NomeToken::INT, {}, nullptr, CategoriaSimbolo::FUNCAO
             );
             tabela_simbolos::adiciona_simbolo(
-                pilha_, "output", NomeToken::VOID, {}, nullptr, CategoriaSimbolo::FUNCAO
+                pilha_, "output", NomeToken::VOID, {}, nullptr, CategoriaSimbolo::FUNCAO,
+                {CategoriaSimbolo::ESCALAR}
             );
 
             for (const auto& declaracao : programa.filhos) {
-                // O no registrado guarda o retorno e os parametros da funcao.
                 declarar(*declaracao);
                 if (declaracao->tipo == TipoNo::DECL_FUNC) {
                     visitar_funcao(*declaracao);
@@ -47,6 +67,7 @@ namespace {
         std::ostream& diagnosticos_;
         std::vector<std::vector<SimboloEscopo>> pilha_ =
             tabela_simbolos::inicializa_pilha_simbolos();
+        const No* funcao_atual_ = nullptr;
         int erros_ = 0;
 
         std::ostream& erro_na_linha(int linha) {
@@ -75,7 +96,8 @@ namespace {
             } else {
                 const NomeToken tipo = declaracao.tipo_dado == TipoDado::VOID ? NomeToken::VOID : NomeToken::INT;
                 tabela_simbolos::adiciona_simbolo(
-                    pilha_, declaracao.lexema, tipo, {}, &declaracao, categoria_da_declaracao(declaracao.tipo)
+                    pilha_, declaracao.lexema, tipo, {}, &declaracao,
+                    categoria_da_declaracao(declaracao.tipo), categorias_dos_parametros(declaracao)
                 );
             }
             if (declaracao.tipo != TipoNo::DECL_FUNC && declaracao.tipo_dado == TipoDado::VOID) {
@@ -85,6 +107,7 @@ namespace {
         }
 
         void visitar_funcao(const No& funcao) {
+            funcao_atual_ = &funcao;
             tabela_simbolos::adiciona_escopo(pilha_);
             for (std::size_t i = 0; i + 1 < funcao.filhos.size(); ++i) {
                 declarar(*funcao.filhos[i]);
@@ -92,6 +115,7 @@ namespace {
             // O bloco externo compartilha o escopo dos parametros.
             visitar_filhos(*funcao.filhos.back());
             tabela_simbolos::remove_escopo(pilha_);
+            funcao_atual_ = nullptr;
         }
 
         void visitar_filhos(const No& no) {
@@ -124,9 +148,7 @@ namespace {
                 }
 
                 case TipoNo::RETURN:
-                    if (!no.filhos.empty()) {
-                        tipo_da_expressao(*no.filhos.front());
-                    }
+                    validar_retorno(no);
                     return;
 
                 default:
@@ -164,6 +186,27 @@ namespace {
             return false;
         }
 
+        void validar_retorno(const No& retorno) {
+            const auto& nome = funcao_atual_->lexema;
+            const bool exige_valor = funcao_atual_->tipo_dado == TipoDado::INT;
+            if (retorno.filhos.empty()) {
+                if (exige_valor) {
+                    erro_na_linha(retorno.linha) << "A funcao '" << nome
+                                                 << "' deve retornar um valor int.\n";
+                }
+                return;
+            }
+
+            const No& valor = *retorno.filhos.front();
+            const TipoExpressao tipo = tipo_da_expressao(valor);
+            if (exige_valor) {
+                exigir_inteiro(valor, tipo, "O retorno da funcao '" + nome + "'");
+            } else if (tipo != TipoExpressao::ERRO) {
+                erro_na_linha(retorno.linha) << "A funcao void '" << nome
+                                             << "' permite apenas 'return;' sem valor.\n";
+            }
+        }
+
         TipoExpressao tipo_do_identificador(const No& no) {
             const auto* simbolo = buscar_simbolo(no);
             if (!simbolo) {
@@ -195,25 +238,49 @@ namespace {
                 ? TipoExpressao::INT : TipoExpressao::ERRO;
         }
 
-        TipoExpressao tipo_da_chamada(const No& no) {
-            bool argumentos_sem_erros = true;
-            for (const auto& argumento : no.filhos) {
-                if (tipo_da_expressao(*argumento) == TipoExpressao::ERRO) {
-                    argumentos_sem_erros = false;
-                }
-            }
+        const SimboloEscopo* buscar_funcao_da_chamada(const No& no) {
             const auto* simbolo = buscar_simbolo(no);
             if (!simbolo) {
-                return TipoExpressao::ERRO;
+                return nullptr;
             }
             if (simbolo->categoria != CategoriaSimbolo::FUNCAO) {
                 erro_na_linha(no.linha) << "'" << no.lexema << "' nao e uma funcao.\n";
+                return nullptr;
+            }
+            if (no.filhos.size() != simbolo->parametros.size()) {
+                erro_na_linha(no.linha) << "A funcao '" << no.lexema << "' espera "
+                                        << simbolo->parametros.size() << " argumento(s), mas recebeu "
+                                        << no.filhos.size() << ".\n";
+                return nullptr;
+            }
+            return simbolo;
+        }
+
+        TipoExpressao tipo_da_chamada(const No& no) {
+            const auto* funcao = buscar_funcao_da_chamada(no);
+            bool chamada_valida = funcao != nullptr;
+            for (std::size_t i = 0; i < no.filhos.size(); ++i) {
+                const No& argumento = *no.filhos[i];
+                const auto tipo = tipo_da_expressao(argumento);
+                if (tipo == TipoExpressao::ERRO) {
+                    chamada_valida = false;
+                    continue;
+                }
+                if (funcao) {
+                    const auto esperado = funcao->parametros[i] == CategoriaSimbolo::VETOR
+                        ? TipoExpressao::VETOR : TipoExpressao::INT;
+                    if (tipo != esperado) {
+                        erro_na_linha(argumento.linha) << "O argumento " << i + 1 << " da funcao '"
+                            << no.lexema << "' exige " << nome_do_tipo(esperado)
+                            << ", mas recebeu " << nome_do_tipo(tipo) << ".\n";
+                        chamada_valida = false;
+                    }
+                }
+            }
+            if (!chamada_valida) {
                 return TipoExpressao::ERRO;
             }
-            if (!argumentos_sem_erros) {
-                return TipoExpressao::ERRO;
-            }
-            return simbolo->tipo == tabela_simbolos::VOID ? TipoExpressao::VOID : TipoExpressao::INT;
+            return funcao->tipo == tabela_simbolos::VOID ? TipoExpressao::VOID : TipoExpressao::INT;
         }
 
         TipoExpressao tipo_da_expressao(const No& no) {
