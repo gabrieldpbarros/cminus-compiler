@@ -165,6 +165,66 @@ int main() {
 (END, main, -, -)
 (HALT, -, -, -)
 )"},
+        {"rotulos, funcoes e variaveis homonimas", R"(
+            int L0(void) {
+                if (input()) return 1;
+                return 2;
+            }
+            int base = L0();
+            void exibir(int exibir) { output(exibir); }
+            void main(void) {
+                int input = base;
+                int L1 = input;
+                exibir(L1);
+            }
+        )", R"((FUN, int, L0, -)
+(CALL, $t0, input, 0)
+(IFF, $t0, L1, -)
+(RET, 1, -, -)
+(LAB, L1, -, -)
+(RET, 2, -, -)
+(END, L0, -, -)
+(ALLOC, base, -, -)
+(CALL, $t1, L0, 0)
+(STORE, base, $t1, -)
+(FUN, void, exibir, -)
+(ARG, int, exibir$0, exibir)
+(LOAD, $t2, exibir$0, -)
+(PARAM, $t2, -, -)
+(CALL, -, output, 1)
+(END, exibir, -, -)
+(FUN, void, main, -)
+(ALLOC, input$1, main, -)
+(LOAD, $t3, base, -)
+(STORE, input$1, $t3, -)
+(ALLOC, L1$2, main, -)
+(LOAD, $t4, input$1, -)
+(STORE, L1$2, $t4, -)
+(LOAD, $t5, L1$2, -)
+(PARAM, $t5, -, -)
+(CALL, -, exibir, 1)
+(END, main, -, -)
+(HALT, -, -, -)
+)"},
+        {"divisao, subtracao e demais relacionais", R"(
+            void main(void) {
+                8 / 2;
+                8 - 2;
+                8 != 2;
+                8 <= 2;
+                8 > 2;
+                8 >= 2;
+            }
+        )", R"((FUN, void, main, -)
+(DIV, $t0, 8, 2)
+(SUB, $t1, 8, 2)
+(NEQUAL, $t2, 8, 2)
+(LEQ, $t3, 8, 2)
+(GREATER, $t4, 8, 2)
+(GEQ, $t5, 8, 2)
+(END, main, -, -)
+(HALT, -, -, -)
+)"},
     };
 
     bool passou = true;

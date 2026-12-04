@@ -34,6 +34,11 @@ namespace {
         explicit Gerador(std::ostream& destino) : destino_(destino) {}
 
         void gerar_programa(const No& programa) {
+            for (const auto& declaracao : programa.filhos) {
+                if (declaracao->tipo == TipoNo::DECL_FUNC) {
+                    retornos_.emplace(declaracao->lexema, declaracao->tipo_dado);
+                }
+            }
             gerar_bloco(programa);
             emitir("HALT");
         }
@@ -41,7 +46,7 @@ namespace {
     private:
         std::ostream& destino_;
         std::vector<std::unordered_map<std::string, Variavel>> escopos_{1};
-        std::unordered_set<std::string> nomes_alocados_;
+        std::unordered_set<std::string> nomes_emitidos_;
         std::unordered_map<std::string, TipoDado> retornos_{
             {"input", TipoDado::INT}, {"output", TipoDado::VOID}
         };
@@ -59,13 +64,21 @@ namespace {
             return "$t" + std::to_string(proximo_temporario_++);
         }
 
+        bool reservar_nome(const std::string& nome) {
+            return retornos_.count(nome) == 0 && nomes_emitidos_.insert(nome).second;
+        }
+
         std::string rotulo() {
-            return "L" + std::to_string(proximo_rotulo_++);
+            std::string nome;
+            do {
+                nome = "L" + std::to_string(proximo_rotulo_++);
+            } while (!reservar_nome(nome));
+            return nome;
         }
 
         const Variavel& registrar(const No& no) {
             std::string nome = no.lexema;
-            if (!nomes_alocados_.insert(nome).second) {
+            if (!reservar_nome(nome)) {
                 // O caractere '$' nao faz parte dos identificadores da linguagem.
                 nome += '$' + std::to_string(proximo_nome_++);
             }
@@ -97,7 +110,6 @@ namespace {
         }
 
         void gerar_funcao(const No& no) {
-            retornos_.emplace(no.lexema, no.tipo_dado);
             funcao_ = no.lexema;
             emitir("FUN", tipo_dado_to_string(no.tipo_dado), funcao_);
             escopos_.emplace_back();
