@@ -72,6 +72,84 @@ int main() {
                 output(x);
             }
         )", 0, 0},
+        {"valores constantes de escalares",
+         "int x = 0001; void main(void) { int y = 2 + 3; int z = input(); }",
+         0, 0, {}, R"(Escopo 0 (global):
+  input | funcao | int() | predefinida
+  output | funcao | void(int) | predefinida
+  x | escalar | int | linha 1 | valor 1
+  main | funcao | void() | linha 1
+Escopo 1 (funcao main, linha 1, pai 0):
+  y | escalar | int | linha 1 | valor 5
+  z | escalar | int | linha 1 | valor desconhecido
+)"},
+        {"atribuicoes sequenciais",
+         "void main(void) { int iff; int if1; int Int; int my_if_var; "
+         "iff = 001; if1 = iff + 2; Int = if1 * 3; my_if_var = Int + iff; "
+         "if (my_if_var < 20) output(Int); else output(iff); }",
+         0, 0, {}, R"(Escopo 0 (global):
+  input | funcao | int() | predefinida
+  output | funcao | void(int) | predefinida
+  main | funcao | void() | linha 1
+Escopo 1 (funcao main, linha 1, pai 0):
+  iff | escalar | int | linha 1 | valor 1
+  if1 | escalar | int | linha 1 | valor 3
+  Int | escalar | int | linha 1 | valor 9
+  my_if_var | escalar | int | linha 1 | valor 10
+)"},
+        {"atribuicao condicional incerta",
+         "void main(void) { int x = 1; if (input()) x = 2; }",
+         0, 0, {}, R"(Escopo 0 (global):
+  input | funcao | int() | predefinida
+  output | funcao | void(int) | predefinida
+  main | funcao | void() | linha 1
+Escopo 1 (funcao main, linha 1, pai 0):
+  x | escalar | int | linha 1 | valor desconhecido
+)"},
+        {"condicao calculada com escalar",
+         "void main(void) { int x = 10; if (x < 20) x = x + 5; }",
+         0, 0, {}, R"(Escopo 0 (global):
+  input | funcao | int() | predefinida
+  output | funcao | void(int) | predefinida
+  main | funcao | void() | linha 1
+Escopo 1 (funcao main, linha 1, pai 0):
+  x | escalar | int | linha 1 | valor 15
+)"},
+        {"ramos com mesmo valor e laco com variavel independente",
+         "void main(void) { int x = 1; int y = 7; if (input()) x = 2; else x = 2; "
+         "while (input()) y = y + 1; }",
+         0, 0, {}, R"(Escopo 0 (global):
+  input | funcao | int() | predefinida
+  output | funcao | void(int) | predefinida
+  main | funcao | void() | linha 1
+Escopo 1 (funcao main, linha 1, pai 0):
+  x | escalar | int | linha 1 | valor 2
+  y | escalar | int | linha 1 | valor desconhecido
+)"},
+        {"laco finito",
+         "void main(void) { int x = 10; int y = 2; while (x > 0) { y = y + x; x = x - 1; } }",
+         0, 0, {}, R"(Escopo 0 (global):
+  input | funcao | int() | predefinida
+  output | funcao | void(int) | predefinida
+  main | funcao | void() | linha 1
+Escopo 1 (funcao main, linha 1, pai 0):
+  x | escalar | int | linha 1 | valor 0
+  y | escalar | int | linha 1 | valor 57
+Escopo 2 (bloco, linha 1, pai 1):
+)"},
+        {"global alterada por funcao e sombra local",
+         "int g = 1; int h = 1; void f(void) { int h; g = 2; h = 3; } void main(void) {}",
+         0, 0, {}, R"(Escopo 0 (global):
+  input | funcao | int() | predefinida
+  output | funcao | void(int) | predefinida
+  g | escalar | int | linha 1 | valor desconhecido
+  h | escalar | int | linha 1 | valor 1
+  f | funcao | void() | linha 1
+  main | funcao | void() | linha 1
+Escopo 1 (funcao f, linha 1, pai 0):
+  h | escalar | int | linha 1 | valor 3
+Escopo 2 (funcao main, linha 1, pai 0):
+)"},
         {"inicializador antes da declaracao",
          "int x = y; int y = 1; void main(void) {}", 0, 1, "'y' usado sem declaracao visivel"},
         {"inicializador com retorno void",
@@ -87,15 +165,15 @@ void main(void) { int a[2]; output(ler(a, 0)); }
 )", 0, 0, {}, R"(Escopo 0 (global):
   input | funcao | int() | predefinida
   output | funcao | void(int) | predefinida
-  x | escalar | int | linha 1
+  x | escalar | int | linha 1 | valor desconhecido
   ler | funcao | int(int[], int) | linha 2
   main | funcao | void() | linha 7
 Escopo 1 (funcao ler, linha 2, pai 0):
   dados | vetor | int[] | linha 2 (parametro)
-  i | escalar | int | linha 2 (parametro)
-  x | escalar | int | linha 3
+  i | escalar | int | linha 2 (parametro) | valor desconhecido
+  x | escalar | int | linha 3 | valor desconhecido
 Escopo 2 (bloco, linha 4, pai 1):
-  x | escalar | int | linha 4
+  x | escalar | int | linha 4 | valor desconhecido
 Escopo 3 (funcao main, linha 7, pai 0):
   a | vetor | int[2] | linha 7
 )"},

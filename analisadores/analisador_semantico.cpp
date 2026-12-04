@@ -45,16 +45,30 @@ namespace {
         }
     }
 
-    std::optional<int> inteiro_constante(const No& no) {
+    std::optional<int> inteiro_constante(
+        const No& no, const std::vector<std::vector<SimboloEscopo>>* pilha = nullptr
+    ) {
         if (no.tipo == TipoNo::NUM) {
             return no.valor;
+        }
+        if (no.tipo == TipoNo::ID && pilha) {
+            for (auto escopo = pilha->rbegin(); escopo != pilha->rend(); ++escopo) {
+                for (const auto& simbolo : *escopo) {
+                    if (simbolo.nome == no.lexema) {
+                        if (simbolo.categoria == CategoriaSimbolo::ESCALAR && !simbolo.conteudo.empty()) {
+                            return std::stoi(simbolo.conteudo);
+                        }
+                        return std::nullopt;
+                    }
+                }
+            }
         }
         if (no.tipo != TipoNo::OP_BINARIA) {
             return std::nullopt;
         }
 
-        const auto esquerda = inteiro_constante(*no.filhos[0]);
-        const auto direita = inteiro_constante(*no.filhos[1]);
+        const auto esquerda = inteiro_constante(*no.filhos[0], pilha);
+        const auto direita = inteiro_constante(*no.filhos[1], pilha);
         if (!esquerda || !direita) {
             return std::nullopt;
         }
@@ -120,6 +134,9 @@ namespace {
         } else {
             saida << " | predefinida";
         }
+        if (simbolo.categoria == CategoriaSimbolo::ESCALAR) {
+            saida << " | valor " << (simbolo.conteudo.empty() ? "desconhecido" : simbolo.conteudo);
+        }
         saida << '\n';
     }
 
@@ -158,17 +175,45 @@ namespace {
         std::vector<EscopoRegistrado> escopos_{1};
         std::size_t indice_escopo_ = 0;
         int erros_ = 0;
+        bool simulando_valores_ = false;
+
+        using Valores = std::vector<std::vector<std::string>>;
+
+        Valores guardar_valores() const {
+            Valores valores;
+            for (const auto& escopo : pilha_) {
+                auto& itens = valores.emplace_back();
+                for (const auto& simbolo : escopo) itens.push_back(simbolo.conteudo);
+            }
+            return valores;
+        }
+
+        void restaurar_valores(const Valores& valores) {
+            for (std::size_t i = 0; i < pilha_.size(); ++i) {
+                for (std::size_t j = 0; j < pilha_[i].size(); ++j) {
+                    pilha_[i][j].conteudo = valores[i][j];
+                }
+            }
+        }
+
+        void unir_valores(const Valores& primeiro, const Valores& segundo) {
+            for (std::size_t i = 0; i < pilha_.size(); ++i) {
+                for (std::size_t j = 0; j < pilha_[i].size(); ++j) {
+                    pilha_[i][j].conteudo = primeiro[i][j] == segundo[i][j] ? primeiro[i][j] : "";
+                }
+            }
+        }
 
         void abrir_escopo(const No& origem) {
             tabela_simbolos::adiciona_escopo(pilha_);
-            if (tabela_) {
+            if (tabela_ && !simulando_valores_) {
                 escopos_.push_back({&origem, indice_escopo_, {}});
                 indice_escopo_ = escopos_.size() - 1;
             }
         }
 
         void fechar_escopo() {
-            if (tabela_) {
+            if (tabela_ && !simulando_valores_) {
                 auto& escopo = escopos_[indice_escopo_];
                 escopo.simbolos = std::move(pilha_.back());
                 indice_escopo_ = escopo.pai;
@@ -237,8 +282,15 @@ namespace {
                 erro << ".\n";
             } else {
                 const NomeToken tipo = declaracao.tipo_dado == TipoDado::VOID ? NomeToken::VOID : NomeToken::INT;
+                std::string conteudo;
+                // shortcut: so valores comprovadamente iguais em todos os caminhos sao preservados.
+                if (declaracao.tipo == TipoNo::DECL_VAR && !declaracao.filhos.empty()) {
+                    if (const auto valor = inteiro_constante(*declaracao.filhos.front(), &pilha_)) {
+                        conteudo = std::to_string(*valor);
+                    }
+                }
                 tabela_simbolos::adiciona_simbolo(
-                    pilha_, declaracao.lexema, tipo, {}, &declaracao,
+                    pilha_, declaracao.lexema, tipo, std::move(conteudo), &declaracao,
                     categoria_da_declaracao(declaracao.tipo), categorias_dos_parametros(declaracao)
                 );
             }
@@ -284,15 +336,60 @@ namespace {
         bool visitar_condicional(const No& no, const No& funcao) {
             const No& condicao = *no.filhos.front();
             const bool condicao_valida = exigir_inteiro(condicao, tipo_da_expressao(condicao), "A condicao");
-            const auto constante = condicao_valida ? inteiro_constante(condicao) : std::nullopt;
+            const auto constante = condicao_valida ? inteiro_constante(condicao, &pilha_) : std::nullopt;
+            const auto antes = guardar_valores();
             const bool pode_continuar = visitar_comando(*no.filhos[1], funcao);
+            const auto depois_then = guardar_valores();
+            restaurar_valores(antes);
             if (no.tipo == TipoNo::WHILE) {
-                // A linguagem nao tem break, entao um laco sempre verdadeiro nao cai adiante.
-                return constante.value_or(0) == 0;
+                bool terminou = false;
+                bool retornou = false;
+                if (constante && *constante != 0 && erros_ == 0) {
+                    const bool simulacao_anterior = simulando_valores_;
+                    simulando_valores_ = true;
+                    Valores invariantes = antes;
+                    // shortcut: limite evita travar em lacos infinitos; ampliar com analise de ponto fixo se necessario.
+                    for (int iteracao = 0; iteracao < 1000; ++iteracao) {
+                        const auto teste = inteiro_constante(condicao, &pilha_);
+                        if (!teste) break;
+                        if (*teste == 0) {
+                            terminou = true;
+                            break;
+                        }
+                        if (!visitar_comando(*no.filhos[1], funcao)) {
+                            terminou = true;
+                            retornou = true;
+                            break;
+                        }
+                        const auto atuais = guardar_valores();
+                        for (std::size_t i = 0; i < invariantes.size(); ++i) {
+                            for (std::size_t j = 0; j < invariantes[i].size(); ++j) {
+                                if (atuais[i][j] != antes[i][j]) invariantes[i][j].clear();
+                            }
+                        }
+                    }
+                    simulando_valores_ = simulacao_anterior;
+                    if (!terminou) restaurar_valores(invariantes);
+                } else {
+                    unir_valores(antes, depois_then);
+                }
+                if (terminou) return !retornou;
+                // Um teste literal sempre verdadeiro nao sai sem um return no corpo.
+                return inteiro_constante(condicao).value_or(0) == 0;
             }
 
             const bool pode_continuar_no_senao = no.filhos.size() == 2 ||
                 visitar_comando(*no.filhos[2], funcao);
+            const auto depois_else = guardar_valores();
+            if (constante) {
+                restaurar_valores(*constante ? depois_then : depois_else);
+            } else if (!pode_continuar) {
+                restaurar_valores(depois_else);
+            } else if (!pode_continuar_no_senao) {
+                restaurar_valores(depois_then);
+            } else {
+                unir_valores(depois_then, depois_else);
+            }
             if (constante) {
                 return *constante != 0 ? pode_continuar : pode_continuar_no_senao;
             }
@@ -474,7 +571,22 @@ namespace {
                         atribuicao ? "O destino da atribuicao" : "O operando esquerdo");
                     const bool direita_valida = exigir_inteiro(direita, tipo_direita,
                         atribuicao ? "O valor da atribuicao" : "O operando direito");
-                    return esquerda_valida && direita_valida ? TipoExpressao::INT : TipoExpressao::ERRO;
+                    if (!esquerda_valida || !direita_valida) {
+                        return TipoExpressao::ERRO;
+                    }
+                    if (atribuicao && esquerda.tipo == TipoNo::ID) {
+                        auto* simbolo = tabela_simbolos::busca_simbolo(pilha_, esquerda.lexema);
+                        if (simbolo && simbolo->categoria == CategoriaSimbolo::ESCALAR) {
+                            const int indice_global = tabela_simbolos::retorna_indice_simbolo(
+                                pilha_.front(), esquerda.lexema);
+                            const bool global = indice_global >= 0 &&
+                                &pilha_.front()[indice_global] == simbolo;
+                            // A funcao pode nao ser chamada; seu efeito sobre uma global nao e certo.
+                            const auto valor = global ? std::nullopt : inteiro_constante(direita, &pilha_);
+                            simbolo->conteudo = valor ? std::to_string(*valor) : "";
+                        }
+                    }
+                    return TipoExpressao::INT;
                 }
                 default:
                     return TipoExpressao::ERRO;
