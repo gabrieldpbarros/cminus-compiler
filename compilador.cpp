@@ -1,10 +1,13 @@
 #include <iostream>
 #include <string>
 #include <fstream>
+#include <filesystem>
 #include <iterator>
+#include <system_error>
 #include "analisador_lexico.hpp"
 #include "analisador_semantico.hpp"
 #include "analisador_sintatico.hpp"
+#include "gerador_codigo_intermediario.hpp"
 #include "tokens.hpp"
 #include <exception>
 #include "ast.hpp"
@@ -16,10 +19,24 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    std::ifstream inf{ argv[1] };
+    const std::filesystem::path entrada{argv[1]};
+    const std::filesystem::path saida_ast{"ast.dot"};
+    const std::filesystem::path saida_gci{"codigo_intermediario.txt"};
+    std::ifstream inf{entrada};
     if (!inf) {
       std::cout << "ERRO. Nao foi possivel encontrar/abrir o arquivo " << argv[1] << '\n';
       return 1;
+    }
+
+    std::error_code erro_caminho;
+    if (std::filesystem::equivalent(entrada, saida_ast, erro_caminho) ||
+        std::filesystem::equivalent(entrada, saida_gci, erro_caminho)) {
+        std::cerr << "ERRO. O arquivo de entrada coincide com um arquivo de saida.\n";
+        return 1;
+    }
+    if (std::filesystem::equivalent(saida_ast, saida_gci, erro_caminho)) {
+        std::cerr << "ERRO. ast.dot e codigo_intermediario.txt apontam para o mesmo arquivo.\n";
+        return 1;
     }
 
     std::string code_string{
@@ -54,7 +71,7 @@ int main(int argc, char* argv[]) {
     std::cout << "=== AST ===\n";
     imprimir_ast(*ast, std::cout);
 
-    std::ofstream dotf{ "ast.dot" };
+    std::ofstream dotf{saida_ast};
     if (dotf) gerar_dot(*ast, dotf);
 
     // 3. ANALISE SEMANTICA: percorre *ast, preenche a tabela e reporta erros semanticos.
@@ -66,13 +83,17 @@ int main(int argc, char* argv[]) {
     }
 
     // 4. CODIGO INTERMEDIARIO de 3 enderecos: percorre *ast e escreve em outf (codigo_intermediario.txt)
-    std::ofstream outf{ "codigo_intermediario.txt" };
+    std::ofstream outf{saida_gci};
     if (!outf) {
         std::cout << "ERRO. Nao foi possivel gerar um arquivo de saida.\n";
         return 1;
     }
-    //  A ser feito 
-
+    gerador_codigo_intermediario::gerar(*ast, outf);
+    outf.close();
+    if (!outf) {
+        std::cerr << "ERRO. Nao foi possivel escrever o codigo intermediario.\n";
+        return 1;
+    }
 
     return 0;
 }
