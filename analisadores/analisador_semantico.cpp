@@ -2,6 +2,9 @@
 #include "ast.hpp"
 #include "tabela_simbolos.hpp"
 #include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <optional>
 #include <ostream>
 #include <string_view>
 #include <vector>
@@ -41,6 +44,44 @@ namespace {
         }
     }
 
+    std::optional<int> inteiro_constante(const No& no) {
+        if (no.tipo == TipoNo::NUM) {
+            return no.valor;
+        }
+        if (no.tipo != TipoNo::OP_BINARIA) {
+            return std::nullopt;
+        }
+
+        const auto esquerda = inteiro_constante(*no.filhos[0]);
+        const auto direita = inteiro_constante(*no.filhos[1]);
+        if (!esquerda || !direita) {
+            return std::nullopt;
+        }
+
+        // Usa um intermediario maior para detectar resultados fora do intervalo de int.
+        const std::int64_t a = *esquerda;
+        const std::int64_t b = *direita;
+        const std::string_view op = no.lexema;
+        if (op == "==") return a == b;
+        if (op == "!=") return a != b;
+        if (op == "<") return a < b;
+        if (op == "<=") return a <= b;
+        if (op == ">") return a > b;
+        if (op == ">=") return a >= b;
+
+        std::int64_t valor;
+        if (op == "+") valor = a + b;
+        else if (op == "-") valor = a - b;
+        else if (op == "*") valor = a * b;
+        else if (op == "/" && b != 0) valor = a / b;
+        else return std::nullopt;
+
+        if (valor < std::numeric_limits<int>::min() || valor > std::numeric_limits<int>::max()) {
+            return std::nullopt;
+        }
+        return static_cast<int>(valor);
+    }
+
     class Analisador {
     public:
         explicit Analisador(std::ostream& diagnosticos) : diagnosticos_(diagnosticos) {}
@@ -60,6 +101,7 @@ namespace {
                     visitar_funcao(*declaracao);
                 }
             }
+            validar_main(programa);
             return erros_;
         }
 
@@ -67,12 +109,27 @@ namespace {
         std::ostream& diagnosticos_;
         std::vector<std::vector<SimboloEscopo>> pilha_ =
             tabela_simbolos::inicializa_pilha_simbolos();
-        const No* funcao_atual_ = nullptr;
         int erros_ = 0;
 
         std::ostream& erro_na_linha(int linha) {
             ++erros_;
             return diagnosticos_ << "ERRO SEMANTICO - LINHA " << linha << ": ";
+        }
+
+        void validar_main(const No& programa) {
+            const auto* simbolo = tabela_simbolos::busca_simbolo(pilha_, "main");
+            if (!simbolo) {
+                erro_na_linha(programa.linha) << "O programa deve declarar void main(void).\n";
+                return;
+            }
+
+            const No& main = *simbolo->declaracao;
+            if (simbolo->categoria != CategoriaSimbolo::FUNCAO ||
+                simbolo->tipo != tabela_simbolos::VOID || !simbolo->parametros.empty()) {
+                erro_na_linha(main.linha) << "A declaracao de main deve ser void main(void).\n";
+            } else if (&main != programa.filhos.back().get()) {
+                erro_na_linha(main.linha) << "void main(void) deve ser a ultima declaracao do programa.\n";
+            }
         }
 
         void declarar(const No& declaracao) {
@@ -104,59 +161,82 @@ namespace {
                 erro_na_linha(declaracao.linha)
                     << "'" << declaracao.lexema << "' deve ser declarado com int.\n";
             }
+            if (declaracao.tipo == TipoNo::DECL_VETOR && declaracao.valor <= 0) {
+                erro_na_linha(declaracao.linha)
+                    << "O vetor '" << declaracao.lexema << "' deve ter tamanho positivo.\n";
+            }
         }
 
         void visitar_funcao(const No& funcao) {
-            funcao_atual_ = &funcao;
             tabela_simbolos::adiciona_escopo(pilha_);
             for (std::size_t i = 0; i + 1 < funcao.filhos.size(); ++i) {
                 declarar(*funcao.filhos[i]);
             }
             // O bloco externo compartilha o escopo dos parametros.
-            visitar_filhos(*funcao.filhos.back());
+            const bool pode_chegar_ao_fim = visitar_bloco(*funcao.filhos.back(), funcao);
             tabela_simbolos::remove_escopo(pilha_);
-            funcao_atual_ = nullptr;
-        }
-
-        void visitar_filhos(const No& no) {
-            for (const auto& filho : no.filhos) {
-                visitar(*filho);
+            if (funcao.tipo_dado == TipoDado::INT && pode_chegar_ao_fim) {
+                erro_na_linha(funcao.linha)
+                    << "A funcao '" << funcao.lexema << "' pode terminar sem retornar um valor int.\n";
             }
         }
 
-        void visitar(const No& no) {
+        bool visitar_bloco(const No& bloco, const No& funcao) {
+            bool pode_chegar_ao_fim = true;
+            for (const auto& filho : bloco.filhos) {
+                // Visita tambem comandos inalcancaveis para conferir nomes e tipos.
+                const bool pode_continuar = visitar_comando(*filho, funcao);
+                pode_chegar_ao_fim = pode_chegar_ao_fim && pode_continuar;
+            }
+            return pode_chegar_ao_fim;
+        }
+
+        bool visitar_condicional(const No& no, const No& funcao) {
+            const No& condicao = *no.filhos.front();
+            const bool condicao_valida = exigir_inteiro(condicao, tipo_da_expressao(condicao), "A condicao");
+            const auto constante = condicao_valida ? inteiro_constante(condicao) : std::nullopt;
+            const bool pode_continuar = visitar_comando(*no.filhos[1], funcao);
+            if (no.tipo == TipoNo::WHILE) {
+                // A linguagem nao tem break, entao um laco sempre verdadeiro nao cai adiante.
+                return constante.value_or(0) == 0;
+            }
+
+            const bool pode_continuar_no_senao = no.filhos.size() == 2 ||
+                visitar_comando(*no.filhos[2], funcao);
+            if (constante) {
+                return *constante != 0 ? pode_continuar : pode_continuar_no_senao;
+            }
+            return pode_continuar || pode_continuar_no_senao;
+        }
+
+        bool visitar_comando(const No& no, const No& funcao) {
             switch (no.tipo) {
-                case TipoNo::BLOCO:
+                case TipoNo::BLOCO: {
                     tabela_simbolos::adiciona_escopo(pilha_);
-                    visitar_filhos(no);
+                    const bool pode_continuar = visitar_bloco(no, funcao);
                     tabela_simbolos::remove_escopo(pilha_);
-                    return;
+                    return pode_continuar;
+                }
 
                 case TipoNo::DECL_VAR:
                 case TipoNo::DECL_VETOR:
                     declarar(no);
-                    return;
+                    return true;
 
                 case TipoNo::IF:
-                case TipoNo::WHILE: {
-                    const No& condicao = *no.filhos.front();
-                    exigir_inteiro(condicao, tipo_da_expressao(condicao), "A condicao");
-                    for (std::size_t i = 1; i < no.filhos.size(); ++i) {
-                        visitar(*no.filhos[i]);
-                    }
-                    return;
-                }
+                case TipoNo::WHILE:
+                    return visitar_condicional(no, funcao);
 
                 case TipoNo::RETURN:
-                    validar_retorno(no);
-                    return;
+                    validar_retorno(no, funcao);
+                    return false;
 
                 default:
                     if (tipo_da_expressao(no) == TipoExpressao::VETOR) {
                         erro_na_linha(no.linha) << "O vetor '" << no.lexema
                                                 << "' exige um indice quando usado como comando.\n";
                     }
-                    return;
+                    return true;
             }
         }
 
@@ -186,9 +266,9 @@ namespace {
             return false;
         }
 
-        void validar_retorno(const No& retorno) {
-            const auto& nome = funcao_atual_->lexema;
-            const bool exige_valor = funcao_atual_->tipo_dado == TipoDado::INT;
+        void validar_retorno(const No& retorno, const No& funcao) {
+            const auto& nome = funcao.lexema;
+            const bool exige_valor = funcao.tipo_dado == TipoDado::INT;
             if (retorno.filhos.empty()) {
                 if (exige_valor) {
                     erro_na_linha(retorno.linha) << "A funcao '" << nome

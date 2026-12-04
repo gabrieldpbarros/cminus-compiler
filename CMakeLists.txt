@@ -40,3 +40,14 @@ add_executable(teste_analisador_sintatico
   analisadores/analisador_sintatico.cpp
   analisadores/ast.cpp
 )
+
+add_executable(teste_analisador_semantico
+  tests/teste_analisador_semantico.cpp
+  analisadores/analisador_lexico.cpp
+  analisadores/analisador_sintatico.cpp
+  analisadores/analisador_semantico.cpp
+  analisadores/ast.cpp
+  tabela_simbolos/tabela_simbolos.cpp
+)
+
+target_include_directories(teste_analisador_semantico PRIVATE tabela_simbolos)
