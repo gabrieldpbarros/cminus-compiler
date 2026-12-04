@@ -5,6 +5,7 @@
 #include "analisador_lexico.hpp"
 #include "analisador_semantico.hpp"
 #include "analisador_sintatico.hpp"
+#include "gerador_codigo_intermediario.hpp"
 #include "tokens.hpp"
 #include <exception>
 #include "ast.hpp"
@@ -71,8 +72,12 @@ int main(int argc, char* argv[]) {
         std::cout << "ERRO. Nao foi possivel gerar um arquivo de saida.\n";
         return 1;
     }
-    //  A ser feito 
-
+    gerador_codigo_intermediario::gerar(*ast, outf);
+    outf.close();
+    if (!outf) {
+        std::cerr << "ERRO. Nao foi possivel escrever o codigo intermediario.\n";
+        return 1;
+    }
 
     return 0;
 }

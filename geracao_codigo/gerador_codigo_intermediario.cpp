@@ -42,6 +42,9 @@ namespace {
         std::ostream& destino_;
         std::vector<std::unordered_map<std::string, Variavel>> escopos_{1};
         std::unordered_set<std::string> nomes_alocados_;
+        std::unordered_map<std::string, TipoDado> retornos_{
+            {"input", TipoDado::INT}, {"output", TipoDado::VOID}
+        };
         std::string funcao_ = "-";
         std::size_t proximo_temporario_ = 0;
         std::size_t proximo_nome_ = 0;
@@ -94,6 +97,7 @@ namespace {
         }
 
         void gerar_funcao(const No& no) {
+            retornos_.emplace(no.lexema, no.tipo_dado);
             funcao_ = no.lexema;
             emitir("FUN", tipo_dado_to_string(no.tipo_dado), funcao_);
             escopos_.emplace_back();
@@ -193,6 +197,22 @@ namespace {
             return valor;
         }
 
+        std::string gerar_chamada(const No& no) {
+            std::vector<std::string> argumentos;
+            argumentos.reserve(no.filhos.size());
+            for (const auto& filho : no.filhos) {
+                argumentos.push_back(gerar_expressao(*filho));
+            }
+            // Cada CALL recebe seu proprio grupo contiguo de PARAM.
+            for (const auto& argumento : argumentos) {
+                emitir("PARAM", argumento);
+            }
+            const bool retorna_valor = retornos_.at(no.lexema) == TipoDado::INT;
+            const std::string resultado = retorna_valor ? temporario() : "-";
+            emitir("CALL", resultado, no.lexema, std::to_string(argumentos.size()));
+            return resultado;
+        }
+
         std::string gerar_expressao(const No& no) {
             switch (no.tipo) {
                 case TipoNo::NUM:
@@ -221,6 +241,8 @@ namespace {
                 }
                 case TipoNo::ATRIBUICAO:
                     return gerar_atribuicao(no);
+                case TipoNo::CHAMADA:
+                    return gerar_chamada(no);
                 default:
                     throw std::logic_error("No nao suportado na GCI.");
             }

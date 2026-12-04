@@ -9,6 +9,7 @@ add_executable(compilador
   analisadores/analisador_lexico.cpp
   analisadores/analisador_sintatico.cpp
   analisadores/analisador_semantico.cpp
+  geracao_codigo/gerador_codigo_intermediario.cpp
   tabela_simbolos/tabela_simbolos.cpp
   analisadores/ast.cpp
   analisadores/analisador_sintatico.cpp
@@ -16,6 +17,7 @@ add_executable(compilador
 
 target_include_directories(compilador PRIVATE
   analisadores
+  geracao_codigo
   tabela_simbolos
 )
 
