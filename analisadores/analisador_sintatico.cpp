@@ -1,13 +1,16 @@
 #include "analisador_sintatico.hpp"
+#include <charconv>
 #include <iostream>
-#include <stdexcept>
 #include <string>
+#include <system_error>
 
 /*
  * Gramatica de C- (EBNF) implementada aqui. { } = repeticao (while), [ ] = opcional (if).
  *
  * programa        -> declaracao { declaracao }
- * declaracao      -> tipo ID ( "(" params ")" composto | [ "[" NUM "]" ] ";" )
+ * declaracao      -> tipo ID ( "(" params ")" composto | resto-var )
+ * var-declaracao  -> tipo ID resto-var
+ * resto-var       -> ( "[" NUM "]" | [ "=" expressao ] ) ";"
  * params          -> void | param { "," param }
  * param           -> tipo ID [ "[" "]" ]
  * composto        -> "{" { var-declaracao } { comando } "}"
@@ -69,14 +72,6 @@ bool eh_relacional(NomeToken n) {
            n == NomeToken::COMP || n == NomeToken::DIFF;
 }
 
-int para_inteiro(const std::string& texto) {
-    try {
-        return std::stoi(texto);
-    } catch (const std::exception&) {
-        return 0;
-    }
-}
-
 class Parser {
 public:
     explicit Parser(const std::vector<Token>& tokens) : tokens_(tokens) {
@@ -118,8 +113,7 @@ private:
         if (atual().name != NomeToken::END) pos_++;
     }
 
-    [[noreturn]] void erro(const std::string& esperado) {
-        const Token& t = atual();
+    [[noreturn]] void erro(const Token& t, const std::string& esperado) {
         std::string encontrado;
         if ((t.name == NomeToken::ID || t.name == NomeToken::NUM) && !t.content.empty())
             encontrado = t.content;
@@ -131,6 +125,20 @@ private:
                   << "\" - LINHA: " << t.linha << "\n";
         erros_++;
         throw ErroSintatico{};
+    }
+
+    [[noreturn]] void erro(const std::string& esperado) {
+        erro(atual(), esperado);
+    }
+
+    int para_inteiro(const Token& token) {
+        const char* fim = token.content.data() + token.content.size();
+        int valor = 0;
+        const auto resultado = std::from_chars(token.content.data(), fim, valor);
+        if (resultado.ec != std::errc{} || resultado.ptr != fim) {
+            erro(token, "numero inteiro representavel");
+        }
+        return valor;
     }
 
     // Consome o token se for o esperado e o devolve, senao, erro.
@@ -195,7 +203,7 @@ private:
         return resto_declaracao_variavel(tipo, id);
     }
 
-    // Depois de "tipo ID": [ "[" NUM "]" ] ";"
+    // Depois de "tipo ID": dimensao de vetor ou inicializador escalar opcional.
     NoPtr resto_declaracao_variavel(TipoDado tipo, const Token& id) {
         NoPtr decl;
         if (atual().name == NomeToken::O_COL) {
@@ -203,7 +211,7 @@ private:
             Token num = expect(NomeToken::NUM);
             expect(NomeToken::C_COL);
             decl = criar_no(TipoNo::DECL_VETOR, id.content, id.linha);
-            decl->valor = para_inteiro(num.content);
+            decl->valor = para_inteiro(num);
         } else {
             decl = criar_no(TipoNo::DECL_VAR, id.content, id.linha);
             // inicializacao opcional: int x = <expressao>;
@@ -407,7 +415,7 @@ private:
                 Token t = atual();
                 avanca();
                 auto no = criar_no(TipoNo::NUM, t.content, t.linha);
-                no->valor = para_inteiro(t.content);
+                no->valor = para_inteiro(t);
                 return no;
             }
 

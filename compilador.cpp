@@ -3,9 +3,8 @@
 #include <fstream>
 #include <iterator>
 #include "analisador_lexico.hpp"
-#include "analisador_sintatico.hpp"
 #include "analisador_semantico.hpp"
-#include "tabela_simbolos.hpp"
+#include "analisador_sintatico.hpp"
 #include "tokens.hpp"
 #include <exception>
 #include "ast.hpp"
@@ -20,12 +19,6 @@ int main(int argc, char* argv[]) {
     std::ifstream inf{ argv[1] };
     if (!inf) {
       std::cout << "ERRO. Nao foi possivel encontrar/abrir o arquivo " << argv[1] << '\n';
-      return 1;
-    }
-
-    std::ofstream outf{ "codigo_intermediario.txt" };
-    if (!outf) {
-      std::cout << "ERRO. Nao foi possivel gerar um arquivo de saida.\n";
       return 1;
     }
 
@@ -65,9 +58,19 @@ int main(int argc, char* argv[]) {
     if (dotf) gerar_dot(*ast, dotf);
 
     // 3. ANALISE SEMANTICA: percorre *ast, preenche a tabela e reporta erros semanticos.
-    //  A ser feito
+    const int erros_semanticos = analisador_semantico::analisar(*ast, std::cerr);
+    if (erros_semanticos > 0) {
+        std::cerr << erros_semanticos
+                  << " erro(s) semantico(s). Compilacao interrompida.\n";
+        return 1;
+    }
 
     // 4. CODIGO INTERMEDIARIO de 3 enderecos: percorre *ast e escreve em outf (codigo_intermediario.txt)
+    std::ofstream outf{ "codigo_intermediario.txt" };
+    if (!outf) {
+        std::cout << "ERRO. Nao foi possivel gerar um arquivo de saida.\n";
+        return 1;
+    }
     //  A ser feito 
 
 
